@@ -19,11 +19,14 @@
   var LOW_BATTERY = 0.2;
 
   // ---------------- feed save ----------------
-  function defaultFeed() { return { v: 1, topics: {}, seen: {}, motion: { asked: false, allowed: false }, totals: { solvedSteps: 0, clips: 0, skips: 0, bestSession: 0 }, session: null }; }
+  // settings.scene3d: the "3D scenes" switch (on by default; the scene falls back to 2D by itself when WebGL is missing or fails)
+  function defaultFeed() { return { v: 1, topics: {}, seen: {}, motion: { asked: false, allowed: false }, totals: { solvedSteps: 0, clips: 0, skips: 0, bestSession: 0 }, settings: { scene3d: true }, session: null }; }
   function migrateFeed(x) {
     var d = defaultFeed(); if (!x || typeof x !== 'object' || x.v !== 1) return d;
     Object.keys(d).forEach(function (k) { if (x[k] === undefined) x[k] = d[k]; });
     Object.keys(d.totals).forEach(function (k) { if (x.totals[k] === undefined) x.totals[k] = 0; });
+    if (!x.settings || typeof x.settings !== 'object') x.settings = { scene3d: true };
+    if (typeof x.settings.scene3d !== 'boolean') x.settings.scene3d = true;
     return x;
   }
   function topicStat(fs, t) { return fs.topics[t] || (fs.topics[t] = { steps: 0, misses: 0, skips: 0, done: 0 }); }

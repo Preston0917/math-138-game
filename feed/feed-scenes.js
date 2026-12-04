@@ -369,5 +369,5 @@
       bg + metaSVG(clip) +
       (ally ? character(ally, 195, GROUND - 2, 0.6, false) : '') + character(hero, 70, GROUND, 1, false) + character(rival, 320, GROUND, 1, true) + '</svg>';
   }
-  return { sceneSVG: sceneSVG, metaSVG: metaSVG, metaKind: metaKind, applyMotion: applyMotion, META_LABEL: META_LABEL, META_KINDS: Object.keys(META), SHAPES: Object.keys(SHAPES), PROPS: Object.keys(PROPS), WORLD_BG: Object.keys(BG) };
+  return { sceneSVG: sceneSVG, metaSVG: metaSVG, metaKind: metaKind, applyMotion: applyMotion, META_LABEL: META_LABEL, PAL: PAL, GROUND: GROUND, VW: VW, VH: VH, META_KINDS: Object.keys(META), SHAPES: Object.keys(SHAPES), PROPS: Object.keys(PROPS), WORLD_BG: Object.keys(BG) };
 });

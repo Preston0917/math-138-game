@@ -26,10 +26,30 @@
   var shared = opts.shared || { load: function () { return FC.loadShared(store, C, FG); }, save: function (s) { FC.saveShared(store, s); } };
   var fs = FC.loadFeed(store), S = shared.load(), sess = FC.resumeOrNew(fs, now());
   function persist() { fs.session = sess; FC.saveFeed(store, fs); shared.save(S); }
+  // ---------- 3D scenes (feed3d.js + the one renderer in fighters3d.js). ON by default when WebGL works; the "3D" rail switch
+  // turns it off (fs.settings.scene3d, saved in m138feed.v1). No WebGL / context lost / switch off: the 2D scene shows. ----------
+  function scene3dOn() { return !(fs.settings && fs.settings.scene3d === false); }
+  var F3 = window.M138FeedScene3D, s3 = F3 && window.M138Fighters3D ? F3.mount({ lite: function () { return stage.classList.contains('lite'); }, enabled: scene3dOn }) : null;
+  function scene3d(card, clip) { if (s3 && active() && view && view.card === card) s3.show(card, clip); }
+  function cue3d(kind) { if (s3) s3.cue(kind); }
+  function btn3d(b) {
+    b = b || (view && view.card.querySelector('.rail .b3d')); if (!b) return null;
+    var on = scene3dOn(), ok = !!(F3 && F3.available());
+    b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.classList.toggle('on', on && ok); b.classList.toggle('na', !ok);
+    b.title = '3D scenes: ' + (on ? 'on' : 'off') + (ok ? '' : ' (not available in this browser: the 2D scene shows)');
+    return b;
+  }
+  function toggle3d() {
+    if (!fs.settings) fs.settings = {};
+    fs.settings.scene3d = !scene3dOn(); persist();
+    if (s3) { s3.setEnabled(fs.settings.scene3d); if (view) scene3d(view.card, view.clip); }
+    btn3d();
+    toast(fs.settings.scene3d ? (F3 && F3.available() ? '3D scenes on' : '3D scenes on, but this browser has no WebGL: the 2D scene shows') : '3D scenes off: the 2D scene shows');
+  }
   // another browser tab wrote a save: pick it up (the site's app.js adopts m138game.v1 first, so shared.load() returns the new object)
   window.addEventListener('storage', function (e) {
     if (e.key === FC.KEY_GAME) { S = shared.load(); if (view) refreshHud(); }
-    else if (e.key === FC.KEY_FEED && !active()) { fs = FC.loadFeed(store); sess = FC.resumeOrNew(fs, now()); view = null; }
+    else if (e.key === FC.KEY_FEED && !active()) { fs = FC.loadFeed(store); sess = FC.resumeOrNew(fs, now()); view = null; if (s3) s3.setEnabled(scene3dOn()); }
   });
 
   // ---------- tiny DOM helper ----------
@@ -64,7 +84,7 @@
   }
   if (fs.motion.allowed) startOrientation();
   var batteryState = 'pending';
-  FC.watchBattery(navigator, function (b) { sess.sig.battery = b; stage.classList.toggle('lite', FC.lite(sess.sig)); refreshHud(); }).then(function (st) { batteryState = st; });
+  FC.watchBattery(navigator, function (b) { sess.sig.battery = b; stage.classList.toggle('lite', FC.lite(sess.sig)); refreshHud(); if (s3) s3.kick(); }).then(function (st) { batteryState = st; });
 
   // ---------- view state for the clip on screen ----------
   var view = null;   // { clip, card, buf, cells[], focus, pts[], segs[], msg, msgCls, bad }
@@ -94,6 +114,7 @@
       old.classList.add(dir > 0 ? 'to-above' : 'to-below');
       setTimeout(function () { if (old.parentNode) old.parentNode.removeChild(old); }, 320);
     } else stage.appendChild(card);
+    scene3d(card, clip);
     requestAnimationFrame(function () { if (view && view.card === card) { var bd = card.querySelector('.board'), pp = FC.progressOf(sess, clip); fitStep(bd, clip.id + ':' + pp.si); } });
     if (fresh) setTimeout(function () { if (view && view.card === card) card.classList.add('intro-done'); }, Math.max(1400, clip.beats.questionAt + 500));
     events.push({ t: now(), type: 'show', id: clipId, dir: dir });
@@ -115,7 +136,8 @@
     card.appendChild(h('nav', { class: 'rail' }, [
       h('button', { title: 'Back (↑)', 'aria-label': 'Previous clip', text: '▲', onclick: function (e) { e.stopPropagation(); goBack(); } }),
       h('button', { title: 'Next / skip (↓)', 'aria-label': 'Next clip', text: '▼', onclick: function (e) { e.stopPropagation(); goNext(); } }),
-      h('button', { title: 'Why this Clip?', 'aria-label': 'Why this Clip', text: '?', onclick: function (e) { e.stopPropagation(); whyPanel(); } })]));
+      h('button', { title: 'Why this Clip?', 'aria-label': 'Why this Clip', text: '?', onclick: function (e) { e.stopPropagation(); whyPanel(); } }),
+      btn3d(h('button', { class: 'b3d', 'aria-label': '3D scenes', text: '3D', onclick: function (e) { e.stopPropagation(); toggle3d(); } }))]));
     var board = h('div', { class: 'board b-' + clip.board, style: '--qat:' + (resumed ? 0 : clip.beats.questionAt) + 'ms' });
     card.appendChild(board);
     card.appendChild(h('div', { class: 'keypad', hidden: 'hidden' }));
@@ -331,7 +353,7 @@
       view.msgCls = '';
       if (s.kind === 'mc') view.bad = Number(input);
       if (s.kind === 'table') view.bad = KD.table.bad(s, input);
-      play(view.clip.beats.miss, true); motion('missbeat');
+      play(view.clip.beats.miss, true); motion('missbeat'); cue3d('miss');
       events.push({ t: now(), type: 'miss', id: view.clip.id, step: prog().si });
       persist(); renderBoard(); refreshHud();
       return;
@@ -344,6 +366,7 @@
     else FC.sharedStepRevealed(S);
     if (res.payoff) play(res.payoff, false);
     motion(res.correct ? 'beat' : null);
+    cue3d(res.correct ? (res.finished ? 'final' : 'solve') : 'reveal');
     if (res.finished) { FC.sharedClipDone(S, clip, p, today, C, sess.combo); if (res.finale) setTimeout(function () { if (view && view.clip === clip) play(res.finale, false, true); }, res.payoff ? res.payoff.ms : 0); }
     events.push({ t: now(), type: res.correct ? 'solve' : 'reveal', id: clip.id, step: res.step, payoffMs: t0 ? +(performance.now() - t0).toFixed(1) : null });
     freshInputs(); persist(); renderBoard(); refreshHud();
@@ -443,10 +466,12 @@
     fill: function (v) { var s = curStep(); if (typed(s)) view.buf = String(v); else if (s.kind === 'table') view.cells = v.cells.slice(); else if (s.mode === 'regions') view.segs = v.segs.slice(); else view.pts = v.pts.slice(); renderBoard(); },
     submit: function (v) { submit(v === undefined ? currentValue() : v); }, next: goNext, back: goBack, show: function (id) { var i = sess.history.length; sess.history.push(id); sess.idx = i; show(id, 1); },
     setClock: function (o) { if (o.hour !== undefined) clock.hour = o.hour; if (o.offsetMs !== undefined) clock.offset = o.offsetMs; refreshHud(); },
-    setSignals: function (o) { Object.keys(o).forEach(function (k) { sess.sig[k] = o[k]; }); stage.classList.toggle('lite', FC.lite(sess.sig)); refreshHud(); },
+    setSignals: function (o) { Object.keys(o).forEach(function (k) { sess.sig[k] = o[k]; }); stage.classList.toggle('lite', FC.lite(sess.sig)); refreshHud(); if (s3) s3.kick(); },
     easy: function () { return FC.easyMode(sess, now(), hour()); }, why: whyPanel,
     motion: function () { var m = view && view.card.querySelector('.scene .meta'); return m ? { kind: m.getAttribute('data-kind'), k: +m.getAttribute('data-k'), n: +m.getAttribute('data-n'), phase: m.getAttribute('data-phase'), beat: m.classList.contains('beat') ? 'beat' : m.classList.contains('missbeat') ? 'missbeat' : null } : null; },
-    signals: function () { return { battery: batteryState, motion: motionKind, sig: sess.sig }; }
+    signals: function () { return { battery: batteryState, motion: motionKind, sig: sess.sig }; },
+    scene3d: function () { var st = s3 ? s3.state() : { on: scene3dOn(), available: false, attached: false }; st.setting = scene3dOn(); st.s3dClass = !!(view && view.card.querySelector('.scene.s3d')); st.canvases = view ? view.card.querySelectorAll('canvas').length : 0; return st; },
+    toggle3d: toggle3d
   };
 
   // ---------- start / tab visibility ----------
@@ -457,9 +482,9 @@
     var t = now(), stale = !view || t - (sess.last || 0) >= FC.IDLE_NEW_SESSION_MS;
     if (stale && view) { sess = FC.resumeOrNew(fs, t); if (sess.history.length === 0) { stage.querySelectorAll('.card,.panel').forEach(function (n) { n.remove(); }); view = null; } }
     if (!view) { if (sess.history.length && BY_ID[sess.history[sess.idx]]) show(sess.history[sess.idx], 1); else goNext(); }
-    else { FC.progressOf(sess, view.clip).shownAt = t; refreshHud(); renderBoard(); }
+    else { FC.progressOf(sess, view.clip).shownAt = t; refreshHud(); renderBoard(); scene3d(view.card, view.clip); btn3d(); }
   }
-  function pause() { persist(); }
+  function pause() { persist(); if (s3) s3.hide(); }      // the tab hides: give the WebGL canvas up (the Fight may take it)
   if (!CLIPS.length) { stage.textContent = 'No verified clips found (clips/bundle.js).'; return { resume: function () { }, pause: function () { } }; }
   if (opts.deferStart !== true) resume();
   return { resume: resume, pause: pause };
