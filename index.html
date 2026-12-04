@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-theme="midnight">
+<head>
+<meta name="robots" content="noindex,nofollow">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- No network at all: connect-src "none" blocks every outgoing request from scripts; nothing here loads from the internet. -->
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>MATH 138 Fight Club (unofficial practice)</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="fighters.css">
+  <link rel="stylesheet" href="feed/tab-shell.css">
+  <link rel="stylesheet" href="fighters3d.css">
+</head>
+<body>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="app"><noscript>This study game needs JavaScript (it runs fully offline).</noscript></div>
+  <!-- Feed tab shell: the swipe feed mounts into #feedTab (shadow root) and shares this page's save. Open index.html#feed to land on it. -->
+  <div id="feedTab" style="display:none" aria-label="Feed"></div>
+  <nav id="tabbar" role="tablist" aria-label="Mode">
+    <button type="button" role="tab" data-tab="fight" aria-selected="true">🥊 Fight</button>
+    <button type="button" role="tab" data-tab="feed" aria-selected="false" tabindex="-1">📱 Feed</button>
+  </nav>
+  <script src="engine.js"></script>
+  <script src="steps.js"></script>
+<script src="content.js"></script>
+<script src="textbook.js"></script>
+<script src="mathfmt.js"></script>
+  <script src="items.js"></script>
+  <script src="problems/official/bundle.js"></script>
+  <script src="official.js"></script>
+  <script src="webassign.js"></script>
+  <script src="core.js"></script>
+  <script src="fight.js"></script>
+  <script src="fighters.js"></script>
+  <script src="fighters3d-data.js"></script>
+  <script src="fighters3d.js"></script>
+  <script src="app.js"></script>
+  <!-- Feed tab (copied in by math138-feed/tools/install-into-site.js) -->
+  <script src="feed/clip-lib.js"></script>
+  <script src="feed/feed-scenes.js"></script>
+  <script src="feed/feed-core.js"></script>
+  <script src="feed/clips/bundle.js"></script>
+  <script src="feed/feed.js"></script>
+  <script src="feed/feed-tab.js"></script>
+</body>
+</html>
